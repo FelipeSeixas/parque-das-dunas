@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Safari AR – Protótipo do Parque</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f6f1e4;--card:#fff;--ink:#23301f;--muted:#5b6a55;--accent:#2f8f4e;--accent2:#f08a3c;--line:#e2dccb}
 @media (prefers-color-scheme:dark){:root{--bg:#141b14;--card:#1e2a1e;--ink:#eef3e8;--muted:#a9b8a2;--accent:#5fcf80;--accent2:#f5a15a;--line:#2f3d2f}}
@@ -64,15 +66,18 @@ button:disabled{opacity:.5}
 </section>
 
 <style>
+body.ar-on{overflow:hidden}
 #arHost{position:fixed;inset:0;z-index:50;background:#000;display:none}
 #arHost a-scene{width:100%;height:100%}
 #hud{position:fixed;inset:0;z-index:60;display:none;pointer-events:none;font-family:system-ui,sans-serif}
 #hud .top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;pointer-events:auto}
 #hud .pill{background:rgba(0,0,0,.6);color:#fff;border-radius:20px;padding:8px 14px;font-weight:600}
 #hud .bottom{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));pointer-events:auto}
-#hud .info{background:rgba(255,255,255,.95);color:#23301f;border-radius:16px;padding:12px 14px;display:none}
-#hud .info h3{margin:0 0 4px;font-size:1.15rem}
-#hud .info p{margin:0 0 10px;font-size:.95rem}
+#hud .info{position:relative;background:#fff;color:#111;border:3px solid #111;border-radius:26px 30px 24px 30px/22px 26px 28px 24px;box-shadow:4px 4px 0 #111;padding:12px 16px 14px;margin-top:22px;display:none;font-family:"Comic Neue","Comic Sans MS","Chalkboard SE",cursive,sans-serif;font-weight:700}
+#hud .info::before{content:"";position:absolute;top:-27px;left:44%;margin-left:-15px;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:24px solid #111;transform:skewX(18deg)}
+#hud .info::after{content:"";position:absolute;top:-17px;left:44%;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:18px solid #fff;transform:skewX(18deg)}
+#hud .info h3{margin:0 0 4px;font-size:1.2rem;text-align:center}
+#hud .info p{margin:0 0 10px;font-size:1.02rem;line-height:1.35;text-align:center}
 #hud .hint{background:rgba(0,0,0,.6);color:#fff;border-radius:16px;padding:12px 14px;text-align:center}
 </style>
 <section>
@@ -80,6 +85,28 @@ button:disabled{opacity:.5}
   <p class="muted">Aponte a câmera para um cartaz (ou para a placa cadastrada). O animal aparece sobre ele, anda e come por alguns segundos. Toque em "Fechar" para ir ao próximo.</p>
   <div class="row"><button id="startAR">▶ Iniciar câmera AR</button></div>
   <p id="arMsg" class="muted" role="status"></p>
+</section>
+
+<style>
+#gtext{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.gstage{position:relative;max-width:320px;margin:12px auto 0}
+.bubble{position:relative;background:#fff;color:#111;border:3px solid #111;border-radius:28px 30px 26px 32px/24px 28px 30px 26px;box-shadow:4px 4px 0 #111;padding:14px 18px;min-height:72px;max-height:210px;overflow:auto;font:700 1.05rem/1.35 "Comic Neue","Comic Sans MS","Chalkboard SE",cursive,sans-serif;text-align:center;display:flex;align-items:center;justify-content:center}
+.bubble span{display:block;width:100%}
+.bubbleWrap{position:relative;margin-bottom:34px}
+.bubbleWrap::before{content:"";position:absolute;left:54%;bottom:-19px;margin-left:-15px;border-left:15px solid transparent;border-right:15px solid transparent;border-top:22px solid #111;transform:skewX(-18deg);z-index:1}
+.bubbleWrap::after{content:"";position:absolute;left:54%;bottom:-14px;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-top:17px solid #fff;transform:skewX(-18deg);z-index:2}
+.gstage canvas{width:100%;height:auto;display:block;background:linear-gradient(#d9f0ff,#e8f6d9);border-radius:14px}
+.play{position:absolute;left:10px;bottom:10px;width:56px;height:56px;border-radius:50%;padding:0;font-size:1.4rem;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#hud #ifact{max-height:28vh;overflow:auto}
+</style>
+<section>
+  <h2>4. Guia do local (o animal conta a história)</h2>
+  <p class="muted">Escolha o animal, cole o texto da história do local e toque em OK. Depois toque em ▶ junto ao personagem: ele fala, mexe a boca e o texto aparece no balão. No AR ao vivo, o botão "▶ Falar" faz o mesmo. Sem texto, ele usa uma frase curta padrão.</p>
+  <div class="chips" id="gchips"></div>
+  <textarea id="gtext" rows="6" maxlength="1500" placeholder="Cole aqui o texto que o animal vai contar…"></textarea>
+  <div class="row"><button id="gok">✔ OK, usar este texto</button><label class="muted"><input type="checkbox" id="voice"> voz do aparelho</label><span class="muted" id="gcount">0/1500</span></div>
+  <p id="gstatus" class="muted" role="status"></p>
+  <div class="gstage"><div class="bubbleWrap"><div class="bubble" aria-live="polite"><span id="gbubble"></span></div></div><canvas id="gcanvas" width="512" height="512" aria-label="Animal guia"></canvas><button id="gplay" class="play" aria-label="Falar">▶</button></div>
 </section>
 
 <p class="muted">Protótipo sem cadastro de usuário e sem coleta de dados: a câmera é processada só no aparelho.</p>
@@ -91,7 +118,7 @@ button:disabled{opacity:.5}
   <div class="bottom">
     <div class="hint" id="hint">Aponte para um cartaz de animal…</div>
     <div class="info" id="info"><h3 id="iname"></h3><p id="ifact"></p>
-      <div style="display:flex;gap:8px"><button class="alt" id="feedAR">🍎 Alimentar</button><button id="closeAR">Fechar ✕</button></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="talkAR">▶ Falar</button><button class="alt" id="feedAR">🍎 Alimentar</button><button class="ghost" id="closeAR" style="color:#23301f">Fechar ✕</button></div></div>
   </div>
 </div>
 
@@ -109,9 +136,9 @@ function ell(c,x,y,rx,ry,f,rot){c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,TAU);
 function tri(c,p,f){c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[2],p[3]);c.lineTo(p[4],p[5]);c.closePath();c.fillStyle=f;c.fill();}
 function shade(c,x,y,w){ell(c,x,y,w,w*.16,'rgba(0,0,0,.2)');}
 
-function drawFox(c,t,eat){
+function drawFox(c,t,eat,talk){
   c.clearRect(0,0,512,512);
-  const sway=eat?0:Math.sin(t*.7)*55, dir=Math.cos(t*.7)>=0?1:-1;
+  const sway=(eat||talk)?0:Math.sin(t*.7)*55, dir=(talk?1:Math.cos(t*.7)>=0?1:-1);
   c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
   shade(c,256,445,125);
   const sp=eat?0:8, bob=eat?0:Math.sin(t*16)*4;
@@ -127,14 +154,16 @@ function drawFox(c,t,eat){
   tri(c,[-38,-28,-30,-98,6,-40],'#f08a3c');tri(c,[8,-40,40,-98,46,-24],'#f08a3c');
   tri(c,[-30,-40,-26,-80,-6,-44],'#3a2418');tri(c,[16,-42,36,-80,40,-36],'#3a2418');
   ell(c,0,0,54,46,'#f08a3c');ell(c,-4,22,40,20,'#fff3e0');
-  ell(c,38,14,32,19,'#fff3e0');ell(c,64,8,9,7,'#222');
+  ell(c,38,14,32,19,'#fff3e0');
+  if(talk){const o=Math.abs(Math.sin(t*14));ell(c,42,28,14,2+8*o,'#7a1f1f');ell(c,44,29+2*o,8,1+4*o,'#e86a6a');}
+  ell(c,64,8,9,7,'#222');
   ell(c,16,-10,6,9,'#222');ell(c,18,-13,2,3,'#fff');
   c.restore();c.restore();
 }
 
-function drawSnake(c,t,eat){
+function drawSnake(c,t,eat,talk){
   c.clearRect(0,0,512,512);
-  const sway=eat?0:Math.sin(t*.6)*50, dir=Math.cos(t*.6)>=0?1:-1;
+  const sway=(eat||talk)?0:Math.sin(t*.6)*50, dir=(talk?1:Math.cos(t*.6)>=0?1:-1);
   c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
   shade(c,256,430,180);
   const N=44, bp=(t*9)%(N+14); let hx=0,hy=0;
@@ -148,14 +177,15 @@ function drawSnake(c,t,eat){
     hx=x;hy=y;
   }
   ell(c,hx+16,hy,40,27,'#4caf50',-.1);
+  if(talk){const o=Math.abs(Math.sin(t*14));ell(c,hx+44,hy+9,15,3+8*o,'#7a1f1f');}
   ell(c,hx+26,hy-11,8,8,'#fff');ell(c,hx+28,hy-11,4,5,'#111');
-  if(Math.sin(t*9)>.25||eat){c.strokeStyle='#d62828';c.lineWidth=4;c.lineCap='round';
+  if(!talk&&(Math.sin(t*9)>.25||eat)){c.strokeStyle='#d62828';c.lineWidth=4;c.lineCap='round';
     c.beginPath();c.moveTo(hx+54,hy+4);c.lineTo(hx+84,hy+4);c.lineTo(hx+98,hy-6);c.moveTo(hx+84,hy+4);c.lineTo(hx+98,hy+14);c.stroke();}
   if(eat){ell(c,hx+70,hy+34,14,18,'#f3e9d2');}
   c.restore();
 }
 
-function drawMonkey(c,t,eat){
+function drawMonkey(c,t,eat,talk){
   c.clearRect(0,0,512,512);
   const hop=eat?0:Math.abs(Math.sin(t*5))*16, nod=eat?Math.sin(t*12)*4:0;
   shade(c,256,452,95-hop*.6);
@@ -183,7 +213,8 @@ function drawMonkey(c,t,eat){
   ell(c,0,14,46,40,'#e8c9a0');ell(c,-18,-8,20,18,'#e8c9a0');ell(c,18,-8,20,18,'#e8c9a0');
   ell(c,-18,-8,6,8,'#222');ell(c,18,-8,6,8,'#222');
   ell(c,-6,12,3,3,'#7b4a2b');ell(c,6,12,3,3,'#7b4a2b');
-  if(eat)ell(c,0,34,13,5+Math.abs(Math.sin(t*12))*7,'#5a1a1a');
+  if(talk)ell(c,0,34,13,4+Math.abs(Math.sin(t*14))*9,'#5a1a1a');
+  else if(eat)ell(c,0,34,13,5+Math.abs(Math.sin(t*12))*7,'#5a1a1a');
   else{c.strokeStyle='#5a3a2a';c.lineWidth=4;c.beginPath();c.arc(0,24,16,.25,Math.PI-.25);c.stroke();}
   c.restore();c.restore();
 }
@@ -235,7 +266,7 @@ ANIMALS.forEach((a,i)=>{
 let sel=0,bg=null,pos={x:360,y:620},eatPhoto=0;
 const stage=$('#stage'),sc=stage.getContext('2d'),tmpA=document.createElement('canvas');tmpA.width=tmpA.height=512;
 ANIMALS.forEach((a,i)=>{const b=document.createElement('button');b.className='chip'+(i===0?' on':'');b.textContent=a.emoji+' '+a.nome;
-  b.onclick=()=>{sel=i;document.querySelectorAll('.chip').forEach((x,j)=>x.classList.toggle('on',j===i));};$('#chips').appendChild(b);});
+  b.onclick=()=>{sel=i;document.querySelectorAll('#chips .chip').forEach((x,j)=>x.classList.toggle('on',j===i));};$('#chips').appendChild(b);});
 $('#photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
   const im=new Image();im.src=URL.createObjectURL(f);await im.decode().catch(()=>{});bg=im;});
 $('#feedPhoto').onclick=()=>{eatPhoto=performance.now()+4000;};
@@ -247,7 +278,7 @@ function drawStage(now,t){
   if(bg){const k=Math.max(W/bg.width,H/bg.height),w=bg.width*k,h=bg.height*k;sc.drawImage(bg,(W-w)/2,(H-h)/2,w,h);}
   else{const g=sc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#bfe6ff');g.addColorStop(.6,'#e6f5cf');g.addColorStop(.6,'#8fcf7a');g.addColorStop(1,'#5aa45a');
     sc.fillStyle=g;sc.fillRect(0,0,W,H);sc.fillStyle='rgba(0,0,0,.35)';sc.font='28px system-ui';sc.textAlign='center';sc.fillText('Escolha uma foto do local',W/2,60);}
-  DRAW[sel](tmpA.getContext('2d'),t,now<eatPhoto);
+  DRAW[sel](tmpA.getContext('2d'),t,now<eatPhoto&&GUIDE.talk!==sel,GUIDE.talk===sel);
   const k=1.1*parseFloat($('#size').value),s=512*k;sc.drawImage(tmpA,pos.x-s/2,pos.y-s*.8,s,s);
 }
 
@@ -289,7 +320,7 @@ async function ensureLibs(){
     },
     tick(time){
       const p=this.el.parentEl;if(!p||!p.object3D.visible||!this.el.object3D.visible)return;
-      const n=performance.now();DRAW[this.data.idx](this.cx,time/1000,n<state.eatUntil[this.data.idx]);this.tex.needsUpdate=true;
+      const n=performance.now();const ix=this.data.idx,fala=GUIDE.talk===ix;DRAW[ix](this.cx,time/1000,n<state.eatUntil[ix]&&!fala,fala);this.tex.needsUpdate=true;
     }
   });
   libsReady=true;
@@ -305,11 +336,12 @@ async function compileTargets(){
 }
 function showHud(){ $('#hud').style.display='block'; }
 function setCurrent(i){
+  if(GUIDE.talk>=0&&GUIDE.talk!==i)stopSpeak();
   state.current=i;
   if(i<0){$('#info').style.display='none';$('#hint').style.display='block';return;}
   $('#iname').textContent=ANIMALS[i].emoji+' '+ANIMALS[i].nome;$('#ifact').textContent=ANIMALS[i].fato;
   $('#info').style.display='block';$('#hint').style.display='none';
-  state.seen.add(i);$('#seen').textContent='Vistos '+state.seen.size+'/'+ANIMALS.length;
+  state.seen.add(i);$('#seen').textContent='Vistos '+state.seen.size+'/'+ANIMALS.length;renderGuide();
 }
 async function startAR(){
   $('#startAR').disabled=true;msg('Pedindo acesso à câmera…');
@@ -317,16 +349,18 @@ async function startAR(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('sem-camera');
     const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});st.getTracks().forEach(t=>t.stop());
   }catch(e){
-    msg('Esta visualização não permite usar a câmera. Para testar o AR ao vivo, hospede este arquivo em HTTPS (ex.: GitHub Pages ou Netlify) e abra no celular. Enquanto isso, use o modo foto acima.');
+    const motivo={NotAllowedError:'a permissão da câmera foi negada ou bloqueada (veja o cadeado ao lado do endereço > Permissões > Câmera > Permitir, e recarregue)',NotFoundError:'nenhuma câmera foi encontrada neste aparelho',NotReadableError:'a câmera está em uso por outro app ou aba',OverconstrainedError:'a câmera traseira não está disponível',SecurityError:'o navegador bloqueou a câmera nesta página (abra o link direto no navegador, fora de painéis ou apps embutidos)'}[e&&e.name]||'o navegador não liberou a câmera';
+    msg('Não foi possível usar a câmera: '+motivo+'. [código: '+(e&&e.name||'sem-api')+'] Abra o site direto no Chrome ou Safari, em HTTPS. Enquanto isso, use o modo foto acima.');
     $('#startAR').disabled=false;return;
   }
   try{
     await ensureLibs();
     const url=await compileTargets();
     msg('Iniciando câmera…');
-    const host=$('#arHost');host.style.display='block';showHud();setCurrent(-1);
+    const host=$('#arHost');host.style.display='block';document.body.classList.add('ar-on');showHud();setCurrent(-1);
     const scene=document.createElement('a-scene');
     scene.setAttribute('mindar-image',{imageTargetSrc:url,maxTrack:1,uiScanning:'no',uiLoading:'no',uiError:'no'});
+    scene.setAttribute('embedded','');
     scene.setAttribute('color-space','sRGB');
     scene.setAttribute('renderer','colorManagement: true; alpha: true');
     scene.setAttribute('vr-mode-ui','enabled: false');
@@ -347,17 +381,84 @@ async function startAR(){
 function exitAR(){
   const host=$('#arHost');
   try{const sc=host.querySelector('a-scene');if(sc&&sc.systems['mindar-image-system'])sc.systems['mindar-image-system'].stop();}catch(e){}
-  host.innerHTML='';host.style.display='none';$('#hud').style.display='none';$('#startAR').disabled=false;
+  stopSpeak();host.innerHTML='';host.style.display='none';
+  /* devolve a rolagem da página: o A-Frame trava html/body e não destrava sozinho */
+  const de=document.documentElement,bd=document.body;
+  de.classList.remove('a-fullscreen','a-html');bd.classList.remove('a-body','ar-on');
+  [de,bd].forEach(e=>{['overflow','position','width','height','touch-action','top','left'].forEach(p=>e.style.removeProperty(p));});
+  document.querySelectorAll('body>video, body>canvas.a-canvas, .mindar-ui-overlay').forEach(e=>e.remove());$('#hud').style.display='none';$('#startAR').disabled=false;
 }
 $('#startAR').onclick=startAR;
 $('#exitAR').onclick=exitAR;
 $('#feedAR').onclick=()=>{if(state.current>=0)state.eatUntil[state.current]=performance.now()+4000;};
-$('#closeAR').onclick=()=>{const i=state.current;if(i<0)return;const sp=document.querySelector('#sp'+i);if(sp)sp.object3D.visible=false;setCurrent(-1);};
+$('#closeAR').onclick=()=>{const i=state.current;if(i<0)return;stopSpeak();const sp=document.querySelector('#sp'+i);if(sp)sp.object3D.visible=false;setCurrent(-1);};
+
+/* ---------- guia: fala, boca e balão ---------- */
+const GUIDE={texts:ANIMALS.map(()=>''),talk:-1,shown:'',shownIdx:-1,timer:null,guard:null,tok:0,revealDone:true,speechDone:true,edit:0};
+try{const sv=JSON.parse(localStorage.getItem('safari-ar-textos')||'null');
+  if(Array.isArray(sv))sv.forEach((t,i)=>{if(i<GUIDE.texts.length&&typeof t==='string')GUIDE.texts[i]=t.slice(0,1500);});}catch(e){}
+const guideText=i=>GUIDE.texts[i]||ANIMALS[i].fato;
+function stopSpeak(){
+  clearInterval(GUIDE.timer);clearTimeout(GUIDE.guard);GUIDE.tok++;
+  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
+  GUIDE.talk=-1;GUIDE.revealDone=GUIDE.speechDone=true;renderGuide();
+}
+function endCheck(){if(GUIDE.talk>=0&&GUIDE.revealDone&&GUIDE.speechDone){GUIDE.talk=-1;renderGuide();}}
+function speak(i){
+  stopSpeak();
+  const tok=GUIDE.tok,full=guideText(i),words=full.split(/\s+/).filter(Boolean);let n=0;
+  GUIDE.talk=i;GUIDE.shownIdx=i;GUIDE.shown='';GUIDE.revealDone=false;GUIDE.speechDone=true;state.eatUntil[i]=0;
+  if($('#voice').checked&&'speechSynthesis' in window){
+    try{
+      const u=new SpeechSynthesisUtterance(full);u.lang='pt-BR';u.rate=1;GUIDE.speechDone=false;
+      const fim=()=>{if(GUIDE.tok===tok){GUIDE.speechDone=true;endCheck();}};u.onend=fim;u.onerror=fim;
+      speechSynthesis.cancel();speechSynthesis.speak(u);
+      GUIDE.guard=setTimeout(fim,(words.length/1.5+4)*1000);
+    }catch(e){GUIDE.speechDone=true;}
+  }
+  GUIDE.timer=setInterval(()=>{
+    n++;GUIDE.shown=words.slice(0,n).join(' ');
+    if(n>=words.length){clearInterval(GUIDE.timer);GUIDE.revealDone=true;endCheck();}
+    renderGuide();
+  },1000/2.6);
+  renderGuide();
+}
+function renderGuide(){
+  const g=GUIDE.edit,gb=$('#gbubble');
+  if(gb){gb.textContent=(GUIDE.shownIdx===g&&GUIDE.shown)?GUIDE.shown:'Toque em ▶ para começar a fala.';const bx=gb.parentElement;bx.scrollTop=bx.scrollHeight;}
+  const gp=$('#gplay');if(gp){gp.textContent=GUIDE.talk===g?'⏹':'▶';gp.setAttribute('aria-label',GUIDE.talk===g?'Parar':'Falar');}
+  const i=state.current;
+  if(i>=0){
+    $('#ifact').textContent=(GUIDE.shownIdx===i&&GUIDE.shown)?GUIDE.shown:ANIMALS[i].fato;
+    $('#talkAR').textContent=GUIDE.talk===i?'⏹ Parar':'▶ Falar';
+    $('#ifact').scrollTop=$('#ifact').scrollHeight;
+  }
+}
+const updCount=()=>{$('#gcount').textContent=$('#gtext').value.length+'/1500';};
+ANIMALS.forEach((a,i)=>{
+  const b=document.createElement('button');b.className='chip'+(i===0?' on':'');b.textContent=a.emoji+' '+a.nome;
+  b.onclick=()=>{stopSpeak();GUIDE.edit=i;document.querySelectorAll('#gchips .chip').forEach((x,j)=>x.classList.toggle('on',j===i));
+    $('#gtext').value=GUIDE.texts[i];updCount();$('#gstatus').textContent='';renderGuide();};
+  $('#gchips').appendChild(b);
+});
+$('#gtext').value=GUIDE.texts[0];updCount();
+$('#gtext').addEventListener('input',updCount);
+$('#gok').onclick=()=>{
+  const g=GUIDE.edit,t=$('#gtext').value.trim().slice(0,1500);
+  GUIDE.texts[g]=t;try{localStorage.setItem('safari-ar-textos',JSON.stringify(GUIDE.texts));}catch(e){}
+  stopSpeak();GUIDE.shownIdx=-1;GUIDE.shown='';
+  $('#gstatus').textContent=t?'✔ Pronto! '+ANIMALS[g].nome+' vai contar este texto. Toque em ▶.':'Texto vazio: voltou à frase padrão.';
+  renderGuide();
+};
+$('#gplay').onclick=()=>{GUIDE.talk===GUIDE.edit?stopSpeak():speak(GUIDE.edit);};
+$('#talkAR').onclick=()=>{const i=state.current;if(i<0)return;GUIDE.talk===i?stopSpeak():speak(i);};
+renderGuide();
 
 /* ---------- laço de animação das prévias ---------- */
 function loop(ms){
   const t=ms/1000,now=performance.now();
-  previews.forEach((cv,i)=>DRAW[i](cv.getContext('2d'),t,Math.sin(t*.5+i)>.6));
+  previews.forEach((cv,i)=>DRAW[i](cv.getContext('2d'),t,Math.sin(t*.5+i)>.6&&GUIDE.talk!==i,false));
+  DRAW[GUIDE.edit]($('#gcanvas').getContext('2d'),t,false,GUIDE.talk===GUIDE.edit);
   drawStage(now,t);
   requestAnimationFrame(loop);
 }
