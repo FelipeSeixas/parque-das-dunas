@@ -67,6 +67,7 @@ button:disabled{opacity:.5}
 
 <style>
 body.ar-on{overflow:hidden}
+#floatAnimal{position:absolute;left:50%;top:12%;transform:translateX(-50%);width:min(70vw,300px);height:auto;display:none;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 #arHost{position:fixed;inset:0;z-index:50;background:#000;display:none}
 #arHost a-scene{width:100%;height:100%}
 #hud{position:fixed;inset:0;z-index:60;display:none;pointer-events:none;font-family:system-ui,sans-serif}
@@ -114,7 +115,8 @@ body.ar-on{overflow:hidden}
 
 <div id="arHost"></div>
 <div id="hud">
-  <div class="top"><span class="pill" id="seen">Vistos 0/3</span><button class="ghost" id="exitAR" style="background:rgba(0,0,0,.6);color:#fff;border:0">✕ Sair</button></div>
+  <canvas id="floatAnimal" width="512" height="512" aria-hidden="true"></canvas>
+  <div class="top"><span class="pill" id="seen">Vistos 0/3</span><span class="pill" id="lost" style="display:none;font-size:.8rem">📍 cartaz fora de vista</span><button class="ghost" id="exitAR" style="background:rgba(0,0,0,.6);color:#fff;border:0">✕ Sair</button></div>
   <div class="bottom">
     <div class="hint" id="hint">Aponte para um cartaz de animal…</div>
     <div class="info" id="info"><h3 id="iname"></h3><p id="ifact"></p>
@@ -283,7 +285,11 @@ function drawStage(now,t){
 }
 
 /* ---------- AR ao vivo ---------- */
-const state={eatUntil:[0,0,0],seen:new Set(),current:-1};
+const state={eatUntil:[0,0,0],seen:new Set(),current:-1,float:false,lostTimer:null};
+function setFloat(on){
+  clearTimeout(state.lostTimer);state.float=on;
+  $('#floatAnimal').style.display=on?'block':'none';$('#lost').style.display=on?'inline-block':'none';
+}
 const loadOne=src=>new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();err(new Error(src));};document.head.appendChild(s);});
 async function loadScript(srcs){
   const list=Array.isArray(srcs)?srcs:[srcs],falhas=[];
@@ -338,7 +344,7 @@ function showHud(){ $('#hud').style.display='block'; }
 function setCurrent(i){
   if(GUIDE.talk>=0&&GUIDE.talk!==i)stopSpeak();
   state.current=i;
-  if(i<0){$('#info').style.display='none';$('#hint').style.display='block';return;}
+  if(i<0){setFloat(false);$('#info').style.display='none';$('#hint').style.display='block';return;}
   $('#iname').textContent=ANIMALS[i].emoji+' '+ANIMALS[i].nome;$('#ifact').textContent=ANIMALS[i].fato;
   $('#info').style.display='block';$('#hint').style.display='none';
   state.seen.add(i);$('#seen').textContent='Vistos '+state.seen.size+'/'+ANIMALS.length;renderGuide();
@@ -370,8 +376,9 @@ async function startAR(){
     host.appendChild(scene);
     ANIMALS.forEach((a,i)=>{
       const tg=scene.querySelector('#tg'+i);
-      tg.addEventListener('targetFound',()=>{scene.querySelector('#sp'+i).object3D.visible=true;setCurrent(i);});
-      tg.addEventListener('targetLost',()=>{if(state.current===i)setCurrent(-1);});
+      tg.addEventListener('targetFound',()=>{scene.querySelector('#sp'+i).object3D.visible=true;setFloat(false);setCurrent(i);});
+      /* cartaz fora de vista: o animal continua na tela (fixo) até Fechar ou outro cartaz */
+      tg.addEventListener('targetLost',()=>{if(state.current===i){clearTimeout(state.lostTimer);state.lostTimer=setTimeout(()=>{if(state.current===i)setFloat(true);},500);}});
     });
     msg('');
   }catch(e){
@@ -381,7 +388,7 @@ async function startAR(){
 function exitAR(){
   const host=$('#arHost');
   try{const sc=host.querySelector('a-scene');if(sc&&sc.systems['mindar-image-system'])sc.systems['mindar-image-system'].stop();}catch(e){}
-  stopSpeak();host.innerHTML='';host.style.display='none';
+  stopSpeak();setFloat(false);state.current=-1;host.innerHTML='';host.style.display='none';
   /* devolve a rolagem da página: o A-Frame trava html/body e não destrava sozinho */
   const de=document.documentElement,bd=document.body;
   de.classList.remove('a-fullscreen','a-html');bd.classList.remove('a-body','ar-on');
@@ -459,6 +466,7 @@ function loop(ms){
   const t=ms/1000,now=performance.now();
   previews.forEach((cv,i)=>DRAW[i](cv.getContext('2d'),t,Math.sin(t*.5+i)>.6&&GUIDE.talk!==i,false));
   DRAW[GUIDE.edit]($('#gcanvas').getContext('2d'),t,false,GUIDE.talk===GUIDE.edit);
+  if(state.float&&state.current>=0){const i=state.current,fa=GUIDE.talk===i;DRAW[i]($('#floatAnimal').getContext('2d'),t,now<state.eatUntil[i]&&!fa,fa);}
   drawStage(now,t);
   requestAnimationFrame(loop);
 }
