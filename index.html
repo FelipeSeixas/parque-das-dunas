@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safari AR – Protótipo do Parque</title>
+<style>
+:root{--bg:#f6f1e4;--card:#fff;--ink:#23301f;--muted:#5b6a55;--accent:#2f8f4e;--accent2:#f08a3c;--line:#e2dccb}
+@media (prefers-color-scheme:dark){:root{--bg:#141b14;--card:#1e2a1e;--ink:#eef3e8;--muted:#a9b8a2;--accent:#5fcf80;--accent2:#f5a15a;--line:#2f3d2f}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+main{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.5rem;margin:8px 0 4px}
+h2{font-size:1.15rem;margin:0 0 6px}
+p{margin:0 0 10px}
+.muted{color:var(--muted);font-size:.92rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:10px 16px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:var(--accent2);color:#2a1a0a}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>🌿 Safari AR – protótipo</h1>
+<p class="muted">Protótipo de realidade aumentada com marcador para o parque: a criança aponta o celular para a placa e o animal 2D aparece animado. Estão aqui 3 animais de teste (raposa, cobra e macaco).</p>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.acard{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.acard canvas{width:100%;max-width:200px;height:auto;background:linear-gradient(#d9f0ff,#e8f6d9);border-radius:10px}
+.acard img{width:100%;max-width:200px;border-radius:8px;border:1px solid var(--line);-webkit-touch-callout:default}
+.acard small{display:block;color:var(--muted);margin:4px 0}
+.acard label{font-size:.82rem;color:var(--muted);cursor:pointer;text-decoration:underline}
+.acard input[type=file]{display:none}
+</style>
+<section>
+  <h2>1. Animais e cartazes de teste</h2>
+  <p class="muted">Cada animal tem um cartaz-marcador. Imprima, ou mostre em outra tela, e use no modo AR. Para usar a foto da placa real do parque, toque em "usar foto da placa".</p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<style>
+#stage{width:100%;max-width:360px;display:block;margin:8px auto;border-radius:14px;background:#cfe;touch-action:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 14px}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
+.row input[type=file]{display:none}
+</style>
+<section>
+  <h2>2. Modo foto (funciona em qualquer lugar)</h2>
+  <p class="muted">Tire ou escolha uma foto do local e arraste o animal para onde quiser. Não é AR ao vivo, mas mostra como o animal fica na cena.</p>
+  <div class="chips" id="chips"></div>
+  <canvas id="stage" width="720" height="960"></canvas>
+  <div class="row">
+    <label class="btn" for="photo">📷 Foto do local</label>
+    <input id="photo" type="file" accept="image/*" capture="environment">
+    <button class="alt" id="feedPhoto">🍎 Alimentar</button>
+    <label class="muted">Tamanho <input id="size" type="range" min="0.5" max="1.6" step="0.05" value="1"></label>
+  </div>
+</section>
+
+<style>
+#arHost{position:fixed;inset:0;z-index:50;background:#000;display:none}
+#arHost a-scene{width:100%;height:100%}
+#hud{position:fixed;inset:0;z-index:60;display:none;pointer-events:none;font-family:system-ui,sans-serif}
+#hud .top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;pointer-events:auto}
+#hud .pill{background:rgba(0,0,0,.6);color:#fff;border-radius:20px;padding:8px 14px;font-weight:600}
+#hud .bottom{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));pointer-events:auto}
+#hud .info{background:rgba(255,255,255,.95);color:#23301f;border-radius:16px;padding:12px 14px;display:none}
+#hud .info h3{margin:0 0 4px;font-size:1.15rem}
+#hud .info p{margin:0 0 10px;font-size:.95rem}
+#hud .hint{background:rgba(0,0,0,.6);color:#fff;border-radius:16px;padding:12px 14px;text-align:center}
+</style>
+<section>
+  <h2>3. AR ao vivo com a câmera</h2>
+  <p class="muted">Aponte a câmera para um cartaz (ou para a placa cadastrada). O animal aparece sobre ele, anda e come por alguns segundos. Toque em "Fechar" para ir ao próximo.</p>
+  <div class="row"><button id="startAR">▶ Iniciar câmera AR</button></div>
+  <p id="arMsg" class="muted" role="status"></p>
+</section>
+
+<p class="muted">Protótipo sem cadastro de usuário e sem coleta de dados: a câmera é processada só no aparelho.</p>
+</main>
+
+<div id="arHost"></div>
+<div id="hud">
+  <div class="top"><span class="pill" id="seen">Vistos 0/3</span><button class="ghost" id="exitAR" style="background:rgba(0,0,0,.6);color:#fff;border:0">✕ Sair</button></div>
+  <div class="bottom">
+    <div class="hint" id="hint">Aponte para um cartaz de animal…</div>
+    <div class="info" id="info"><h3 id="iname"></h3><p id="ifact"></p>
+      <div style="display:flex;gap:8px"><button class="alt" id="feedAR">🍎 Alimentar</button><button id="closeAR">Fechar ✕</button></div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), TAU=Math.PI*2;
+const ANIMALS=[
+ {nome:'Raposa',emoji:'🦊',fato:'A raposa é esperta e muito ágil. Ela come frutas, insetos e pequenos animais.'},
+ {nome:'Cobra',emoji:'🐍',fato:'A cobra não tem pernas: ela anda ondulando o corpo pelo chão.'},
+ {nome:'Macaco',emoji:'🐒',fato:'Os macacos são ótimos escaladores e adoram frutas, como a banana.'}
+];
+
+/* ---------- desenho dos animais (canvas 512x512) ---------- */
+function ell(c,x,y,rx,ry,f,rot){c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,TAU);c.fillStyle=f;c.fill();}
+function tri(c,p,f){c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[2],p[3]);c.lineTo(p[4],p[5]);c.closePath();c.fillStyle=f;c.fill();}
+function shade(c,x,y,w){ell(c,x,y,w,w*.16,'rgba(0,0,0,.2)');}
+
+function drawFox(c,t,eat){
+  c.clearRect(0,0,512,512);
+  const sway=eat?0:Math.sin(t*.7)*55, dir=Math.cos(t*.7)>=0?1:-1;
+  c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
+  shade(c,256,445,125);
+  const sp=eat?0:8, bob=eat?0:Math.sin(t*16)*4;
+  c.save();c.translate(155,300+bob);c.rotate(-.5+Math.sin(t*6)*.25);
+  ell(c,-50,0,72,28,'#e8742a');ell(c,-104,0,26,20,'#fff');c.restore();
+  [[185,0],[215,Math.PI],[285,Math.PI],[315,0]].forEach((l,i)=>{
+    c.save();c.translate(l[0],340+bob);c.rotate(eat?0:Math.sin(t*sp+l[1])*.5);
+    c.fillStyle=i%2?'#3a2418':'#4a2d1c';c.fillRect(-9,0,18,85);ell(c,0,88,15,8,'#2a1810');c.restore();});
+  ell(c,250,310+bob,105,60,'#f08a3c');ell(c,265,335+bob,70,30,'#fff3e0');
+  if(eat){ell(c,418,428,20,20,'#d62828');c.fillStyle='#4a7c2f';c.fillRect(416,402,4,12);}
+  const hy=eat?(95+Math.sin(t*10)*8):0, hr=eat?.55:Math.sin(t*3)*.05;
+  c.save();c.translate(350,265+bob+hy);c.rotate(hr);
+  tri(c,[-38,-28,-30,-98,6,-40],'#f08a3c');tri(c,[8,-40,40,-98,46,-24],'#f08a3c');
+  tri(c,[-30,-40,-26,-80,-6,-44],'#3a2418');tri(c,[16,-42,36,-80,40,-36],'#3a2418');
+  ell(c,0,0,54,46,'#f08a3c');ell(c,-4,22,40,20,'#fff3e0');
+  ell(c,38,14,32,19,'#fff3e0');ell(c,64,8,9,7,'#222');
+  ell(c,16,-10,6,9,'#222');ell(c,18,-13,2,3,'#fff');
+  c.restore();c.restore();
+}
+
+function drawSnake(c,t,eat){
+  c.clearRect(0,0,512,512);
+  const sway=eat?0:Math.sin(t*.6)*50, dir=Math.cos(t*.6)>=0?1:-1;
+  c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
+  shade(c,256,430,180);
+  const N=44, bp=(t*9)%(N+14); let hx=0,hy=0;
+  for(let i=0;i<=N;i++){
+    const k=i/N, x=56+i*(390/N);
+    const y=385+Math.sin(t*4-i*.48)*(10+22*k)-Math.pow(k,3)*95;
+    let r=7+22*Math.min(1,k/.55);
+    if(eat)r+=Math.exp(-Math.pow(i-bp,2)/14)*10;
+    c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=(Math.floor(i/3)%2)?'#2f8f3e':'#4caf50';c.fill();
+    if(i%6===3)ell(c,x,y-r*.25,r*.45,r*.28,'#c9e68f');
+    hx=x;hy=y;
+  }
+  ell(c,hx+16,hy,40,27,'#4caf50',-.1);
+  ell(c,hx+26,hy-11,8,8,'#fff');ell(c,hx+28,hy-11,4,5,'#111');
+  if(Math.sin(t*9)>.25||eat){c.strokeStyle='#d62828';c.lineWidth=4;c.lineCap='round';
+    c.beginPath();c.moveTo(hx+54,hy+4);c.lineTo(hx+84,hy+4);c.lineTo(hx+98,hy-6);c.moveTo(hx+84,hy+4);c.lineTo(hx+98,hy+14);c.stroke();}
+  if(eat){ell(c,hx+70,hy+34,14,18,'#f3e9d2');}
+  c.restore();
+}
+
+function drawMonkey(c,t,eat){
+  c.clearRect(0,0,512,512);
+  const hop=eat?0:Math.abs(Math.sin(t*5))*16, nod=eat?Math.sin(t*12)*4:0;
+  shade(c,256,452,95-hop*.6);
+  c.save();c.translate(0,-hop);
+  c.strokeStyle='#6b4226';c.lineWidth=16;c.lineCap='round';
+  c.beginPath();c.moveTo(310,385);c.bezierCurveTo(405,385+Math.sin(t*4)*20,440,300,405,250+Math.sin(t*4)*15);c.stroke();
+  ell(c,215,445,36,18,'#6b4226');ell(c,297,445,36,18,'#6b4226');
+  ell(c,256,350,72,92,'#7b4a2b');ell(c,256,366,48,66,'#e8c9a0');
+  c.lineWidth=26;c.strokeStyle='#7b4a2b';
+  c.save();c.translate(196,300);c.rotate(eat?.15:Math.sin(t*5)*.5);
+  c.beginPath();c.moveTo(0,0);c.lineTo(-10,85);c.stroke();ell(c,-10,92,16,16,'#e8c9a0');c.restore();
+  if(eat){
+    const hx=282,hy=240+Math.sin(t*12)*4;
+    c.strokeStyle='#7b4a2b';c.lineWidth=26;c.beginPath();c.moveTo(317,300);c.quadraticCurveTo(340,262,hx,hy);c.stroke();
+    ell(c,hx,hy,16,16,'#e8c9a0');
+    c.strokeStyle='#ffd93b';c.lineWidth=18;c.beginPath();c.moveTo(hx-6,hy+22);c.quadraticCurveTo(hx+34,hy+14,hx+36,hy-34);c.stroke();
+    c.strokeStyle='#6b4a1b';c.lineWidth=8;c.beginPath();c.moveTo(hx+36,hy-36);c.lineTo(hx+36,hy-44);c.stroke();
+  }else{
+    c.save();c.translate(316,300);c.rotate(-Math.sin(t*5)*.5);
+    c.strokeStyle='#7b4a2b';c.lineWidth=26;c.beginPath();c.moveTo(0,0);c.lineTo(10,85);c.stroke();ell(c,10,92,16,16,'#e8c9a0');c.restore();
+  }
+  c.save();c.translate(256,205+nod);
+  ell(c,-66,0,24,24,'#7b4a2b');ell(c,66,0,24,24,'#7b4a2b');ell(c,-66,0,14,14,'#e8c9a0');ell(c,66,0,14,14,'#e8c9a0');
+  ell(c,0,0,64,60,'#7b4a2b');
+  ell(c,0,14,46,40,'#e8c9a0');ell(c,-18,-8,20,18,'#e8c9a0');ell(c,18,-8,20,18,'#e8c9a0');
+  ell(c,-18,-8,6,8,'#222');ell(c,18,-8,6,8,'#222');
+  ell(c,-6,12,3,3,'#7b4a2b');ell(c,6,12,3,3,'#7b4a2b');
+  if(eat)ell(c,0,34,13,5+Math.abs(Math.sin(t*12))*7,'#5a1a1a');
+  else{c.strokeStyle='#5a3a2a';c.lineWidth=4;c.beginPath();c.arc(0,24,16,.25,Math.PI-.25);c.stroke();}
+  c.restore();c.restore();
+}
+const DRAW=[drawFox,drawSnake,drawMonkey];
+
+/* ---------- cartazes-marcador (mesmo desenho sempre) ---------- */
+function makePoster(i){
+  const S=800,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d');
+  let s=(i+3)*7919+12345;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
+  c.fillStyle='#fff7e6';c.fillRect(0,0,S,S);
+  const cols=['#e63946','#1d3557','#2a9d8f','#f4a261','#6a4c93','#111'];
+  for(let k=0;k<170;k++){
+    const col=cols[Math.floor(rnd()*cols.length)],x=rnd()*S,y=rnd()*S,r=10+rnd()*42;c.fillStyle=col;
+    if(k%3===0){c.beginPath();c.arc(x,y,r,0,TAU);c.fill();}
+    else if(k%3===1){c.fillRect(x,y,r*1.6,r*.6);}
+    else tri(c,[x,y,x+r*2,y+r,x+r*.5,y+r*2],col);
+  }
+  c.fillStyle='#fff';c.strokeStyle='#23301f';c.lineWidth=10;c.beginPath();
+  if(c.roundRect)c.roundRect(110,110,580,580,40);else c.rect(110,110,580,580);c.fill();c.stroke();
+  const tmp=document.createElement('canvas');tmp.width=tmp.height=512;DRAW[i](tmp.getContext('2d'),0,false);
+  c.drawImage(tmp,190,150,420,420);
+  c.fillStyle='#23301f';c.font='bold 78px system-ui,sans-serif';c.textAlign='center';
+  c.fillText(ANIMALS[i].nome.toUpperCase(),400,650);
+  return cv;
+}
+const TARGETS=ANIMALS.map((a,i)=>makePoster(i));
+let compiledUrl=null;
+
+/* ---------- cartões ---------- */
+const previews=[];
+ANIMALS.forEach((a,i)=>{
+  const d=document.createElement('div');d.className='acard';
+  d.innerHTML=`<h3 style="margin:0 0 6px">${a.emoji} ${a.nome}</h3><canvas width="512" height="512" aria-label="${a.nome} animado"></canvas>
+  <small>Cartaz-marcador (segure o dedo para salvar)</small><img alt="Cartaz ${a.nome}" id="pimg${i}" src="${TARGETS[i].toDataURL('image/png')}">
+  <label>usar foto da placa<input type="file" accept="image/*"></label>`;
+  $('#cards').appendChild(d);
+  previews.push(d.querySelector('canvas'));
+  d.querySelector('input').addEventListener('change',async e=>{
+    const f=e.target.files[0];if(!f)return;
+    const im=new Image();im.src=URL.createObjectURL(f);await im.decode().catch(()=>{});
+    const cv=document.createElement('canvas'),k=Math.min(1,800/Math.max(im.width,im.height));
+    cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    TARGETS[i]=cv;compiledUrl=null;$('#pimg'+i).src=cv.toDataURL('image/jpeg',.85);
+    $('#arMsg').textContent='Foto da placa de '+a.nome+' cadastrada. Os marcadores serão recompilados ao iniciar a câmera.';
+  });
+});
+
+/* ---------- modo foto ---------- */
+let sel=0,bg=null,pos={x:360,y:620},eatPhoto=0;
+const stage=$('#stage'),sc=stage.getContext('2d'),tmpA=document.createElement('canvas');tmpA.width=tmpA.height=512;
+ANIMALS.forEach((a,i)=>{const b=document.createElement('button');b.className='chip'+(i===0?' on':'');b.textContent=a.emoji+' '+a.nome;
+  b.onclick=()=>{sel=i;document.querySelectorAll('.chip').forEach((x,j)=>x.classList.toggle('on',j===i));};$('#chips').appendChild(b);});
+$('#photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  const im=new Image();im.src=URL.createObjectURL(f);await im.decode().catch(()=>{});bg=im;});
+$('#feedPhoto').onclick=()=>{eatPhoto=performance.now()+4000;};
+function mv(e){const r=stage.getBoundingClientRect();pos.x=(e.clientX-r.left)*stage.width/r.width;pos.y=(e.clientY-r.top)*stage.height/r.height;}
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);mv(e);});
+stage.addEventListener('pointermove',e=>{if(e.buttons)mv(e);});
+function drawStage(now,t){
+  const W=stage.width,H=stage.height;
+  if(bg){const k=Math.max(W/bg.width,H/bg.height),w=bg.width*k,h=bg.height*k;sc.drawImage(bg,(W-w)/2,(H-h)/2,w,h);}
+  else{const g=sc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#bfe6ff');g.addColorStop(.6,'#e6f5cf');g.addColorStop(.6,'#8fcf7a');g.addColorStop(1,'#5aa45a');
+    sc.fillStyle=g;sc.fillRect(0,0,W,H);sc.fillStyle='rgba(0,0,0,.35)';sc.font='28px system-ui';sc.textAlign='center';sc.fillText('Escolha uma foto do local',W/2,60);}
+  DRAW[sel](tmpA.getContext('2d'),t,now<eatPhoto);
+  const k=1.1*parseFloat($('#size').value),s=512*k;sc.drawImage(tmpA,pos.x-s/2,pos.y-s*.8,s,s);
+}
+
+/* ---------- AR ao vivo ---------- */
+const state={eatUntil:[0,0,0],seen:new Set(),current:-1};
+const loadScript=src=>new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>err(new Error('Falha ao carregar '+src));document.head.appendChild(s);});
+const msg=t=>{$('#arMsg').textContent=t;};
+let libsReady=false,CompilerCls=null;
+
+async function ensureLibs(){
+  if(libsReady)return;
+  msg('Carregando bibliotecas de AR…');
+  await loadScript('https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js');
+  CompilerCls=window.MINDAR&&window.MINDAR.IMAGE&&window.MINDAR.IMAGE.Compiler;
+  if(!CompilerCls){
+    await loadScript('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+    CompilerCls=window.MINDAR.IMAGE.Compiler;
+  }
+  AFRAME.registerComponent('animal-sprite',{
+    schema:{idx:{type:'int'}},
+    init(){
+      this.cv=document.createElement('canvas');this.cv.width=this.cv.height=512;this.cx=this.cv.getContext('2d');
+      this.tex=new THREE.CanvasTexture(this.cv);if(THREE.SRGBColorSpace)this.tex.colorSpace=THREE.SRGBColorSpace;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:this.tex,transparent:true}));
+      this.el.setObject3D('mesh',m);
+    },
+    tick(time){
+      const p=this.el.parentEl;if(!p||!p.object3D.visible||!this.el.object3D.visible)return;
+      const n=performance.now();DRAW[this.data.idx](this.cx,time/1000,n<state.eatUntil[this.data.idx]);this.tex.needsUpdate=true;
+    }
+  });
+  libsReady=true;
+}
+async function compileTargets(){
+  if(compiledUrl)return compiledUrl;
+  const imgs=[];
+  for(const cv of TARGETS){const im=new Image();im.src=cv.toDataURL('image/png');await im.decode();imgs.push(im);}
+  const comp=new CompilerCls();
+  await comp.compileImageTargets(imgs,p=>msg('Preparando marcadores… '+Math.round(p)+'%'));
+  const buf=await comp.exportData();
+  compiledUrl=URL.createObjectURL(new Blob([buf]));return compiledUrl;
+}
+function showHud(){ $('#hud').style.display='block'; }
+function setCurrent(i){
+  state.current=i;
+  if(i<0){$('#info').style.display='none';$('#hint').style.display='block';return;}
+  $('#iname').textContent=ANIMALS[i].emoji+' '+ANIMALS[i].nome;$('#ifact').textContent=ANIMALS[i].fato;
+  $('#info').style.display='block';$('#hint').style.display='none';
+  state.seen.add(i);$('#seen').textContent='Vistos '+state.seen.size+'/'+ANIMALS.length;
+}
+async function startAR(){
+  $('#startAR').disabled=true;msg('Pedindo acesso à câmera…');
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('sem-camera');
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});st.getTracks().forEach(t=>t.stop());
+  }catch(e){
+    msg('Esta visualização não permite usar a câmera. Para testar o AR ao vivo, hospede este arquivo em HTTPS (ex.: GitHub Pages ou Netlify) e abra no celular. Enquanto isso, use o modo foto acima.');
+    $('#startAR').disabled=false;return;
+  }
+  try{
+    await ensureLibs();
+    const url=await compileTargets();
+    msg('Iniciando câmera…');
+    const host=$('#arHost');host.style.display='block';showHud();setCurrent(-1);
+    const scene=document.createElement('a-scene');
+    scene.setAttribute('mindar-image',{imageTargetSrc:url,maxTrack:1,uiScanning:'no',uiLoading:'no',uiError:'no'});
+    scene.setAttribute('color-space','sRGB');
+    scene.setAttribute('renderer','colorManagement: true; alpha: true');
+    scene.setAttribute('vr-mode-ui','enabled: false');
+    scene.setAttribute('device-orientation-permission-ui','enabled: false');
+    scene.innerHTML='<a-camera position="0 0 0" look-controls="enabled: false"></a-camera>'+
+      ANIMALS.map((a,i)=>`<a-entity id="tg${i}" mindar-image-target="targetIndex: ${i}"><a-entity id="sp${i}" animal-sprite="idx: ${i}" position="0 0.55 0.05" scale="0.95 0.95 0.95"></a-entity></a-entity>`).join('');
+    host.appendChild(scene);
+    ANIMALS.forEach((a,i)=>{
+      const tg=scene.querySelector('#tg'+i);
+      tg.addEventListener('targetFound',()=>{scene.querySelector('#sp'+i).object3D.visible=true;setCurrent(i);});
+      tg.addEventListener('targetLost',()=>{if(state.current===i)setCurrent(-1);});
+    });
+    msg('');
+  }catch(e){
+    msg('Não foi possível iniciar o AR: '+e.message);$('#startAR').disabled=false;exitAR();
+  }
+}
+function exitAR(){
+  const host=$('#arHost');
+  try{const sc=host.querySelector('a-scene');if(sc&&sc.systems['mindar-image-system'])sc.systems['mindar-image-system'].stop();}catch(e){}
+  host.innerHTML='';host.style.display='none';$('#hud').style.display='none';$('#startAR').disabled=false;
+}
+$('#startAR').onclick=startAR;
+$('#exitAR').onclick=exitAR;
+$('#feedAR').onclick=()=>{if(state.current>=0)state.eatUntil[state.current]=performance.now()+4000;};
+$('#closeAR').onclick=()=>{const i=state.current;if(i<0)return;const sp=document.querySelector('#sp'+i);if(sp)sp.object3D.visible=false;setCurrent(-1);};
+
+/* ---------- laço de animação das prévias ---------- */
+function loop(ms){
+  const t=ms/1000,now=performance.now();
+  previews.forEach((cv,i)=>DRAW[i](cv.getContext('2d'),t,Math.sin(t*.5+i)>.6));
+  drawStage(now,t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
