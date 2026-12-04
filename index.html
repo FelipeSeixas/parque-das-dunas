@@ -262,9 +262,9 @@ async function loadScript(srcs){
   throw new Error('não consegui baixar a biblioteca (tentei '+falhas.join(', ')+'). Verifique a internet do celular, desative bloqueadores de anúncios/VPN e tente de novo.');
 }
 const CDN={
-  aframe:['libs/aframe.min.js','https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js','https://unpkg.com/aframe@1.5.0/dist/aframe.min.js','https://cdnjs.cloudflare.com/ajax/libs/aframe/1.5.0/aframe.min.js'],
-  mindA:['libs/mindar-image-aframe.prod.js','https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js'],
-  mind:['libs/mindar-image.prod.js','https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image.prod.js']
+  aframe:['libs/aframe.min.js','https://aframe.io/releases/1.5.0/aframe.min.js','https://aframe.io/releases/1.4.2/aframe.min.js','https://cdnjs.cloudflare.com/ajax/libs/aframe/1.5.0/aframe.min.js'],
+  mindA:['libs/mindar-image-aframe.prod.js','https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js','https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.2.5/dist/mindar-image-aframe.prod.js'],
+  mind:['libs/mindar-image.prod.js','https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image.prod.js','https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.2.5/dist/mindar-image.prod.js']
 };
 const msg=t=>{$('#arMsg').textContent=t;};
 let libsReady=false,CompilerCls=null;
