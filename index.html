@@ -253,18 +253,30 @@ function drawStage(now,t){
 
 /* ---------- AR ao vivo ---------- */
 const state={eatUntil:[0,0,0],seen:new Set(),current:-1};
-const loadScript=src=>new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>err(new Error('Falha ao carregar '+src));document.head.appendChild(s);});
+const loadOne=src=>new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();err(new Error(src));};document.head.appendChild(s);});
+async function loadScript(srcs){
+  const list=Array.isArray(srcs)?srcs:[srcs],falhas=[];
+  for(const u of list){
+    try{await loadOne(u);return;}catch(e){falhas.push(new URL(u).host);}
+  }
+  throw new Error('não consegui baixar a biblioteca (tentei '+falhas.join(', ')+'). Verifique a internet do celular, desative bloqueadores de anúncios/VPN e tente de novo.');
+}
+const CDN={
+  aframe:['https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js','https://unpkg.com/aframe@1.5.0/dist/aframe.min.js','https://cdnjs.cloudflare.com/ajax/libs/aframe/1.5.0/aframe.min.js'],
+  mindA:['https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js'],
+  mind:['https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js','https://unpkg.com/mind-ar@1.2.5/dist/mindar-image.prod.js']
+};
 const msg=t=>{$('#arMsg').textContent=t;};
 let libsReady=false,CompilerCls=null;
 
 async function ensureLibs(){
   if(libsReady)return;
   msg('Carregando bibliotecas de AR…');
-  await loadScript('https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js');
-  await loadScript('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js');
+  await loadScript(CDN.aframe);
+  await loadScript(CDN.mindA);
   CompilerCls=window.MINDAR&&window.MINDAR.IMAGE&&window.MINDAR.IMAGE.Compiler;
   if(!CompilerCls){
-    await loadScript('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+    await loadScript(CDN.mind);
     CompilerCls=window.MINDAR.IMAGE.Compiler;
   }
   AFRAME.registerComponent('animal-sprite',{
