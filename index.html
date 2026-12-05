@@ -26,7 +26,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <main>
-<h1>🌿 Safari AR – protótipo</h1>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h1>🌿 Safari AR – protótipo</h1><button class="ghost" id="snd" aria-label="Ligar ou desligar os sons" style="font-size:1.2rem;padding:6px 12px">🔊</button></div>
 <p class="muted">Protótipo de realidade aumentada com marcador para o parque: a criança aponta o celular para a placa e o animal 2D aparece animado. Estão aqui 3 animais de teste (raposa, cobra e macaco).</p>
 
 <style>
@@ -67,6 +67,11 @@ button:disabled{opacity:.5}
 
 <style>
 body.ar-on{overflow:hidden}
+#tapLayer{position:absolute;inset:0;pointer-events:auto;touch-action:manipulation}
+.food{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.foodbtn{background:#fff;color:#111;border:3px solid #111;border-radius:14px;padding:6px 10px;font:700 .8rem/1.1 "Comic Neue","Comic Sans MS","Chalkboard SE",cursive,sans-serif;box-shadow:2px 2px 0 #111;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px}
+.foodbtn span{font-size:1.8rem;line-height:1}
+.acard canvas,.gstage canvas{cursor:pointer;touch-action:manipulation}
 #floatAnimal{position:absolute;left:50%;top:12%;transform:translateX(-50%);width:min(70vw,300px);height:auto;display:none;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 #arHost{position:fixed;inset:0;z-index:50;background:#000;display:none}
 #arHost a-scene{width:100%;height:100%}
@@ -108,6 +113,9 @@ body.ar-on{overflow:hidden}
   <div class="row"><button id="gok">✔ OK, usar este texto</button><label class="muted"><input type="checkbox" id="voice"> voz do aparelho</label><span class="muted" id="gcount">0/1500</span></div>
   <p id="gstatus" class="muted" role="status"></p>
   <div class="gstage"><div class="bubbleWrap"><div class="bubble" aria-live="polite"><span id="gbubble"></span></div></div><canvas id="gcanvas" width="512" height="512" aria-label="Animal guia"></canvas><button id="gplay" class="play" aria-label="Falar">▶</button></div>
+  <p class="muted" style="text-align:center;margin:12px 0 4px">Toque no animal para ele reagir. Escolha uma comida para dar a ele:</p>
+  <div class="food" id="gfood"></div>
+  <p class="muted" id="gfoodMsg" role="status" style="text-align:center;min-height:1.4em"></p>
 </section>
 
 <p class="muted">Protótipo sem cadastro de usuário e sem coleta de dados: a câmera é processada só no aparelho.</p>
@@ -115,11 +123,12 @@ body.ar-on{overflow:hidden}
 
 <div id="arHost"></div>
 <div id="hud">
-  <canvas id="floatAnimal" width="512" height="512" aria-hidden="true"></canvas>
-  <div class="top"><span class="pill" id="seen">Vistos 0/3</span><span class="pill" id="lost" style="display:none;font-size:.8rem">📍 cartaz fora de vista</span><button class="ghost" id="exitAR" style="background:rgba(0,0,0,.6);color:#fff;border:0">✕ Sair</button></div>
+  <div id="tapLayer"></div><canvas id="floatAnimal" width="512" height="512" aria-hidden="true"></canvas>
+  <div class="top"><span class="pill" id="seen">Vistos 0/3</span><span class="pill" id="lost" style="display:none;font-size:.8rem">📍 cartaz fora de vista</span><span style="display:flex;gap:8px"><button class="ghost" id="sndAR" aria-label="Ligar ou desligar os sons" style="background:rgba(0,0,0,.6);color:#fff;border:0">🔊</button><button class="ghost" id="exitAR" style="background:rgba(0,0,0,.6);color:#fff;border:0">✕ Sair</button></span></div>
   <div class="bottom">
-    <div class="hint" id="hint">Aponte para um cartaz de animal…</div>
+    <div class="hint" id="hint">Aponte para um cartaz de animal… depois toque na tela para ele reagir!</div>
     <div class="info" id="info"><h3 id="iname"></h3><p id="ifact"></p>
+      <div class="food" id="afood" style="display:none"></div><p id="afoodMsg" style="min-height:1.2em;margin:0 0 8px;font-size:.95rem"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="talkAR">▶ Falar</button><button class="alt" id="feedAR">🍎 Alimentar</button><button class="ghost" id="closeAR" style="color:#23301f">Fechar ✕</button></div></div>
   </div>
 </div>
@@ -137,10 +146,27 @@ const ANIMALS=[
 function ell(c,x,y,rx,ry,f,rot){c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,TAU);c.fillStyle=f;c.fill();}
 function tri(c,p,f){c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[2],p[3]);c.lineTo(p[4],p[5]);c.closePath();c.fillStyle=f;c.fill();}
 function shade(c,x,y,w){ell(c,x,y,w,w*.16,'rgba(0,0,0,.2)');}
+const FOODNOW=['🍎','🥚','🍌'];
+const EMOJI_FONT='44px system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+function rBegin(c,p,k){
+  if(!(p>=0))return;
+  c.save();c.translate(256,452);
+  if(k==='nope'){c.rotate(Math.sin(p*20)*.07*(1-p));}
+  else{const j=Math.abs(Math.sin(p*Math.PI*2))*(1-p*.4),sq=1+.07*Math.sin(p*Math.PI*8)*(1-p);c.scale(sq,2-sq);c.translate(0,-j*60);}
+  c.translate(-256,-452);
+}
+function rEnd(c,p,k){
+  if(!(p>=0))return;
+  c.restore();c.save();c.globalAlpha=Math.max(0,1-p*p);
+  c.font=EMOJI_FONT;c.textAlign='center';
+  const e=k==='yum'?'😋':k==='nope'?'🤢':'❤️';
+  [[-95,0],[0,-28],[95,6]].forEach((o,n)=>c.fillText(e,256+o[0],140-p*90+o[1]-n*6));
+  c.restore();
+}
 
-function drawFox(c,t,eat,talk){
-  c.clearRect(0,0,512,512);
-  const sway=(eat||talk)?0:Math.sin(t*.7)*55, dir=(talk?1:Math.cos(t*.7)>=0?1:-1);
+function drawFox(c,t,eat,talk,rx,rk){
+  c.clearRect(0,0,512,512);rBegin(c,rx,rk);
+  const sway=(eat||talk)?0:Math.sin(t*.7)*55, dir=((talk||eat)?1:Math.cos(t*.7)>=0?1:-1);
   c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
   shade(c,256,445,125);
   const sp=eat?0:8, bob=eat?0:Math.sin(t*16)*4;
@@ -150,7 +176,7 @@ function drawFox(c,t,eat,talk){
     c.save();c.translate(l[0],340+bob);c.rotate(eat?0:Math.sin(t*sp+l[1])*.5);
     c.fillStyle=i%2?'#3a2418':'#4a2d1c';c.fillRect(-9,0,18,85);ell(c,0,88,15,8,'#2a1810');c.restore();});
   ell(c,250,310+bob,105,60,'#f08a3c');ell(c,265,335+bob,70,30,'#fff3e0');
-  if(eat){ell(c,418,428,20,20,'#d62828');c.fillStyle='#4a7c2f';c.fillRect(416,402,4,12);}
+  if(eat){c.font=EMOJI_FONT;c.textAlign='center';c.fillText(FOODNOW[0],418,442);}
   const hy=eat?(95+Math.sin(t*10)*8):0, hr=eat?.55:Math.sin(t*3)*.05;
   c.save();c.translate(350,265+bob+hy);c.rotate(hr);
   tri(c,[-38,-28,-30,-98,6,-40],'#f08a3c');tri(c,[8,-40,40,-98,46,-24],'#f08a3c');
@@ -160,12 +186,12 @@ function drawFox(c,t,eat,talk){
   if(talk){const o=Math.abs(Math.sin(t*14));ell(c,42,28,14,2+8*o,'#7a1f1f');ell(c,44,29+2*o,8,1+4*o,'#e86a6a');}
   ell(c,64,8,9,7,'#222');
   ell(c,16,-10,6,9,'#222');ell(c,18,-13,2,3,'#fff');
-  c.restore();c.restore();
+  c.restore();c.restore();rEnd(c,rx,rk);
 }
 
-function drawSnake(c,t,eat,talk){
-  c.clearRect(0,0,512,512);
-  const sway=(eat||talk)?0:Math.sin(t*.6)*50, dir=(talk?1:Math.cos(t*.6)>=0?1:-1);
+function drawSnake(c,t,eat,talk,rx,rk){
+  c.clearRect(0,0,512,512);rBegin(c,rx,rk);
+  const sway=(eat||talk)?0:Math.sin(t*.6)*50, dir=((talk||eat)?1:Math.cos(t*.6)>=0?1:-1);
   c.save();c.translate(256+sway,0);c.scale(dir,1);c.translate(-256,0);
   shade(c,256,430,180);
   const N=44, bp=(t*9)%(N+14); let hx=0,hy=0;
@@ -183,12 +209,12 @@ function drawSnake(c,t,eat,talk){
   ell(c,hx+26,hy-11,8,8,'#fff');ell(c,hx+28,hy-11,4,5,'#111');
   if(!talk&&(Math.sin(t*9)>.25||eat)){c.strokeStyle='#d62828';c.lineWidth=4;c.lineCap='round';
     c.beginPath();c.moveTo(hx+54,hy+4);c.lineTo(hx+84,hy+4);c.lineTo(hx+98,hy-6);c.moveTo(hx+84,hy+4);c.lineTo(hx+98,hy+14);c.stroke();}
-  if(eat){ell(c,hx+70,hy+34,14,18,'#f3e9d2');}
-  c.restore();
+  if(eat){c.font=EMOJI_FONT;c.textAlign='center';c.fillText(FOODNOW[1],hx+70,hy+48);}
+  c.restore();rEnd(c,rx,rk);
 }
 
-function drawMonkey(c,t,eat,talk){
-  c.clearRect(0,0,512,512);
+function drawMonkey(c,t,eat,talk,rx,rk){
+  c.clearRect(0,0,512,512);rBegin(c,rx,rk);
   const hop=eat?0:Math.abs(Math.sin(t*5))*16, nod=eat?Math.sin(t*12)*4:0;
   shade(c,256,452,95-hop*.6);
   c.save();c.translate(0,-hop);
@@ -203,8 +229,10 @@ function drawMonkey(c,t,eat,talk){
     const hx=282,hy=240+Math.sin(t*12)*4;
     c.strokeStyle='#7b4a2b';c.lineWidth=26;c.beginPath();c.moveTo(317,300);c.quadraticCurveTo(340,262,hx,hy);c.stroke();
     ell(c,hx,hy,16,16,'#e8c9a0');
-    c.strokeStyle='#ffd93b';c.lineWidth=18;c.beginPath();c.moveTo(hx-6,hy+22);c.quadraticCurveTo(hx+34,hy+14,hx+36,hy-34);c.stroke();
-    c.strokeStyle='#6b4a1b';c.lineWidth=8;c.beginPath();c.moveTo(hx+36,hy-36);c.lineTo(hx+36,hy-44);c.stroke();
+    if(FOODNOW[2]==='🍌'){
+      c.strokeStyle='#ffd93b';c.lineWidth=18;c.beginPath();c.moveTo(hx-6,hy+22);c.quadraticCurveTo(hx+34,hy+14,hx+36,hy-34);c.stroke();
+      c.strokeStyle='#6b4a1b';c.lineWidth=8;c.beginPath();c.moveTo(hx+36,hy-36);c.lineTo(hx+36,hy-44);c.stroke();
+    }else{c.font=EMOJI_FONT;c.textAlign='center';c.fillText(FOODNOW[2],hx+24,hy+2);}
   }else{
     c.save();c.translate(316,300);c.rotate(-Math.sin(t*5)*.5);
     c.strokeStyle='#7b4a2b';c.lineWidth=26;c.beginPath();c.moveTo(0,0);c.lineTo(10,85);c.stroke();ell(c,10,92,16,16,'#e8c9a0');c.restore();
@@ -218,7 +246,7 @@ function drawMonkey(c,t,eat,talk){
   if(talk)ell(c,0,34,13,4+Math.abs(Math.sin(t*14))*9,'#5a1a1a');
   else if(eat)ell(c,0,34,13,5+Math.abs(Math.sin(t*12))*7,'#5a1a1a');
   else{c.strokeStyle='#5a3a2a';c.lineWidth=4;c.beginPath();c.arc(0,24,16,.25,Math.PI-.25);c.stroke();}
-  c.restore();c.restore();
+  c.restore();c.restore();rEnd(c,rx,rk);
 }
 const DRAW=[drawFox,drawSnake,drawMonkey];
 
@@ -280,7 +308,7 @@ function drawStage(now,t){
   if(bg){const k=Math.max(W/bg.width,H/bg.height),w=bg.width*k,h=bg.height*k;sc.drawImage(bg,(W-w)/2,(H-h)/2,w,h);}
   else{const g=sc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#bfe6ff');g.addColorStop(.6,'#e6f5cf');g.addColorStop(.6,'#8fcf7a');g.addColorStop(1,'#5aa45a');
     sc.fillStyle=g;sc.fillRect(0,0,W,H);sc.fillStyle='rgba(0,0,0,.35)';sc.font='28px system-ui';sc.textAlign='center';sc.fillText('Escolha uma foto do local',W/2,60);}
-  DRAW[sel](tmpA.getContext('2d'),t,now<eatPhoto&&GUIDE.talk!==sel,GUIDE.talk===sel);
+  drawAnimal(sel,tmpA.getContext('2d'),t,now<eatPhoto&&GUIDE.talk!==sel,GUIDE.talk===sel);
   const k=1.1*parseFloat($('#size').value),s=512*k;sc.drawImage(tmpA,pos.x-s/2,pos.y-s*.8,s,s);
 }
 
@@ -326,7 +354,7 @@ async function ensureLibs(){
     },
     tick(time){
       const p=this.el.parentEl;if(!p||!p.object3D.visible||!this.el.object3D.visible)return;
-      const n=performance.now();const ix=this.data.idx,fala=GUIDE.talk===ix;DRAW[ix](this.cx,time/1000,n<state.eatUntil[ix]&&!fala,fala);this.tex.needsUpdate=true;
+      const n=performance.now();const ix=this.data.idx,fala=GUIDE.talk===ix;drawAnimal(ix,this.cx,time/1000,n<state.eatUntil[ix]&&!fala,fala);this.tex.needsUpdate=true;
     }
   });
   libsReady=true;
@@ -344,6 +372,7 @@ function showHud(){ $('#hud').style.display='block'; }
 function setCurrent(i){
   if(GUIDE.talk>=0&&GUIDE.talk!==i)stopSpeak();
   state.current=i;
+  const af=$('#afood');if(af){af.style.display='none';$('#afoodMsg').textContent='';}
   if(i<0){setFloat(false);$('#info').style.display='none';$('#hint').style.display='block';return;}
   $('#iname').textContent=ANIMALS[i].emoji+' '+ANIMALS[i].nome;$('#ifact').textContent=ANIMALS[i].fato;
   $('#info').style.display='block';$('#hint').style.display='none';
@@ -397,7 +426,10 @@ function exitAR(){
 }
 $('#startAR').onclick=startAR;
 $('#exitAR').onclick=exitAR;
-$('#feedAR').onclick=()=>{if(state.current>=0)state.eatUntil[state.current]=performance.now()+4000;};
+$('#feedAR').onclick=()=>{
+  const i=state.current;if(i<0)return;const box=$('#afood');
+  if(box.style.display==='none'){renderFood(box,i,$('#afoodMsg'));box.style.display='flex';}else box.style.display='none';
+};
 $('#closeAR').onclick=()=>{const i=state.current;if(i<0)return;stopSpeak();const sp=document.querySelector('#sp'+i);if(sp)sp.object3D.visible=false;setCurrent(-1);};
 
 /* ---------- guia: fala, boca e balão ---------- */
@@ -445,7 +477,7 @@ const updCount=()=>{$('#gcount').textContent=$('#gtext').value.length+'/1500';};
 ANIMALS.forEach((a,i)=>{
   const b=document.createElement('button');b.className='chip'+(i===0?' on':'');b.textContent=a.emoji+' '+a.nome;
   b.onclick=()=>{stopSpeak();GUIDE.edit=i;document.querySelectorAll('#gchips .chip').forEach((x,j)=>x.classList.toggle('on',j===i));
-    $('#gtext').value=GUIDE.texts[i];updCount();$('#gstatus').textContent='';renderGuide();};
+    $('#gtext').value=GUIDE.texts[i];updCount();$('#gstatus').textContent='';$('#gfoodMsg').textContent='';renderFood($('#gfood'),i,$('#gfoodMsg'));renderGuide();};
   $('#gchips').appendChild(b);
 });
 $('#gtext').value=GUIDE.texts[0];updCount();
@@ -461,12 +493,83 @@ $('#gplay').onclick=()=>{GUIDE.talk===GUIDE.edit?stopSpeak():speak(GUIDE.edit);}
 $('#talkAR').onclick=()=>{const i=state.current;if(i<0)return;GUIDE.talk===i?stopSpeak():speak(i);};
 renderGuide();
 
+/* ---------- reações ao toque, sons e comidas ---------- */
+const RX=[null,null,null],RXDUR={tap:900,yum:1100,nope:1000};
+function reactOf(i){const r=RX[i];if(!r)return{p:-1,k:null};const p=(performance.now()-r.t0)/RXDUR[r.kind];return p>=1?{p:-1,k:null}:{p,k:r.kind};}
+function drawAnimal(i,c,t,eat,talk){const r=reactOf(i);DRAW[i](c,t,eat&&r.p<0,talk,r.p,r.k);}
+function react(i,kind){
+  RX[i]={kind,t0:performance.now()};playSound(kind,i);
+  try{navigator.vibrate&&navigator.vibrate(kind==='nope'?[40,40,40]:25);}catch(e){}
+}
+/* sons gerados no aparelho (sem arquivos de áudio) */
+const SND={on:true};let AC=null;
+try{SND.on=localStorage.getItem('safari-ar-som')!=='0';}catch(e){}
+function ac(){
+  if(!SND.on)return null;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}catch(e){return null;}
+}
+function tone(a,f0,f1,dur,type,vol,delay){
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+(delay||0);
+  o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+function noise(a,dur,freq,vol,delay){
+  const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime+(delay||0);
+  s.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=1.2;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  s.connect(f);f.connect(g);g.connect(a.destination);s.start(t);s.stop(t+dur+.05);
+}
+function playSound(kind,i){
+  const a=ac();if(!a)return;
+  try{
+    if(kind==='tap'){
+      if(i===0){tone(a,700,1300,.12,'triangle',.25);tone(a,900,1500,.12,'triangle',.25,.15);}
+      else if(i===1){noise(a,.7,6000,.4);}
+      else{tone(a,420,620,.12,'square',.1);tone(a,420,620,.12,'square',.1,.16);tone(a,520,360,.2,'square',.1,.32);}
+    }else if(kind==='yum'){[0,.12,.24].forEach(d=>noise(a,.07,900,.4,d));tone(a,500,900,.18,'sine',.25,.38);}
+    else{tone(a,330,110,.45,'sawtooth',.16);}
+  }catch(e){}
+}
+function setSound(on){
+  SND.on=on;try{localStorage.setItem('safari-ar-som',on?'1':'0');}catch(e){}
+  ['#snd','#sndAR'].forEach(s=>{const b=$(s);if(b)b.textContent=on?'🔊':'🔇';});
+}
+['#snd','#sndAR'].forEach(s=>{$(s).onclick=()=>{setSound(!SND.on);if(SND.on)ac();};});
+setSound(SND.on);
+/* comidas: cada animal aceita umas e recusa outras */
+const FOODS=[
+  [{e:'🍇',n:'uvas',ok:1},{e:'🥚',n:'ovo',ok:1},{e:'🍫',n:'chocolate',ok:0,why:'Chocolate faz mal para os animais!'}],
+  [{e:'🐸',n:'sapo',ok:1},{e:'🥚',n:'ovo',ok:1},{e:'🍌',n:'banana',ok:0,why:'Cobras não comem frutas.'}],
+  [{e:'🍌',n:'banana',ok:1},{e:'🍎',n:'maçã',ok:1},{e:'🍭',n:'pirulito',ok:0,why:'Doces fazem mal para os macacos!'}]
+];
+function renderFood(box,i,msgEl){
+  box.innerHTML='';
+  FOODS[i].map((f,k)=>[Math.random(),k]).sort((a,b)=>a[0]-b[0]).forEach(p=>{
+    const k=p[1],f=FOODS[i][k],b=document.createElement('button');
+    b.className='foodbtn';b.innerHTML='<span>'+f.e+'</span>'+f.n;b.onclick=()=>feed(i,k,msgEl);box.appendChild(b);
+  });
+}
+function feed(i,k,msgEl){
+  const f=FOODS[i][k];if(GUIDE.talk===i)stopSpeak();
+  if(f.ok){
+    FOODNOW[i]=f.e;state.eatUntil[i]=performance.now()+3200;react(i,'yum');
+    msgEl.textContent=f.e+' '+['Hmm, que delícia!','Adorei!','Muito gostoso!'][Math.floor(Math.random()*3)];
+  }else{state.eatUntil[i]=0;react(i,'nope');msgEl.textContent=f.e+' '+f.why;}
+}
+previews.forEach((cv,i)=>cv.addEventListener('pointerdown',()=>react(i,'tap')));
+$('#gcanvas').addEventListener('pointerdown',()=>react(GUIDE.edit,'tap'));
+$('#tapLayer').addEventListener('pointerdown',()=>{if(state.current>=0)react(state.current,'tap');});
+renderFood($('#gfood'),GUIDE.edit,$('#gfoodMsg'));
+
 /* ---------- laço de animação das prévias ---------- */
 function loop(ms){
   const t=ms/1000,now=performance.now();
-  previews.forEach((cv,i)=>DRAW[i](cv.getContext('2d'),t,Math.sin(t*.5+i)>.6&&GUIDE.talk!==i,false));
-  DRAW[GUIDE.edit]($('#gcanvas').getContext('2d'),t,false,GUIDE.talk===GUIDE.edit);
-  if(state.float&&state.current>=0){const i=state.current,fa=GUIDE.talk===i;DRAW[i]($('#floatAnimal').getContext('2d'),t,now<state.eatUntil[i]&&!fa,fa);}
+  previews.forEach((cv,i)=>drawAnimal(i,cv.getContext('2d'),t,Math.sin(t*.5+i)>.6&&GUIDE.talk!==i,false));
+  drawAnimal(GUIDE.edit,$('#gcanvas').getContext('2d'),t,now<state.eatUntil[GUIDE.edit]&&GUIDE.talk!==GUIDE.edit,GUIDE.talk===GUIDE.edit);
+  if(state.float&&state.current>=0){const i=state.current,fa=GUIDE.talk===i;drawAnimal(i,$('#floatAnimal').getContext('2d'),t,now<state.eatUntil[i]&&!fa,fa);}
   drawStage(now,t);
   requestAnimationFrame(loop);
 }
