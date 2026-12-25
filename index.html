@@ -75,7 +75,7 @@ small{font-weight:400;display:block;opacity:.8}
 </div>
 <div id="pad">
 <div></div>
-<div><button class="act" id="chute">Chutar</button><button class="act" id="passe">Passe</button></div>
+<div><button class="act" id="chute">Chutar</button><button class="act" id="passe">Carrinho</button></div>
 </div>
 <script>
 const $=i=>document.getElementById(i),x=$('c').getContext('2d');
@@ -130,7 +130,7 @@ function active(){
 }
 function release(p,tx,ty,speed,up){
   const d=Math.hypot(tx-p.x,ty-p.y)||1;
-  ball.own=null;ball.from=p;ball.lock=.25;
+  ball.own=null;ball.from=p;ball.lock=.25;ball.rival=!!p.team;
   ball.vx=(tx-p.x)/d*speed;ball.vy=(ty-p.y)/d*speed;ball.vz=up;p.anim=.2;
 }
 function shoot(p){
@@ -155,7 +155,7 @@ function slide(p,dt){
   if(!p.hit&&ball.z<30&&dist(p,ball)<38&&(!o||o.team!==p.team)){
     p.hit=true;
     if(o){o.stun=.8}
-    ball.own=null;ball.from=o;ball.lock=.5;ball.vx=p.fx*260;ball.vy=p.fy*260;ball.vz=60;
+    ball.rival=false;ball.own=null;ball.from=o;ball.lock=.5;ball.vx=p.fx*260;ball.vy=p.fy*260;ball.vz=60;
   }
   if(p.slide<=0)p.stun=.3; // tempo para levantar
 }
@@ -163,7 +163,9 @@ function act(kind){
   if(state!=='play'||pause>0)return;
   const p=active();
   if(p.stun>0||p.slide>0)return;
-  if(ball.own===p){aviso_(kind==='c'?'Chute!':'Passe!');kind==='c'?shoot(p):pass(p)}
+  // c = botao chutar, p = botao carrinho, g = gesto (chuta com a bola, carrinho sem ela)
+  if(ball.own===p){if(kind!=='p'){aviso_('Chute!');shoot(p)}}
+  else if(kind==='c')aviso_('Sem a bola!');
   else if(dist(p,ball)<130){if(p.cd<=0){aviso_('Carrinho!');tackle(p)}}
   else aviso_('Cedo!');
 }
@@ -174,11 +176,11 @@ function move(p,dx,dy,f,dt){
   p.fx=dx/d;p.fy=dy/d;p.x+=p.fx*s;p.y+=p.fy*s;p.run=(p.run||0)+s/14;
 }
 function ai(p,dt,me){
-  const mate=P.find(q=>q.team===p.team&&q!==p),gy=p.team?F.b:F.t,fw=p.team?1:-1,o=ball.own,facil=p.team&&nivel==='facil',f=p.team?(facil?.6:.78):.9;
+  const mate=P.find(q=>q.team===p.team&&q!==p),gy=p.team?F.b:F.t,fw=p.team?1:-1,o=ball.own,facil=p.team&&nivel==='facil',f=p.team?(facil?.6:.67):.9;
   let tx,ty;
   if(o===p){
     const foe=P.filter(q=>q.team!==p.team).sort((a,b)=>dist(a,p)-dist(b,p))[0];
-    if(!me&&Math.abs(gy-p.y)<250&&Math.random()<dt*(facil?1.3:3))return shoot(p);
+    if(!me&&Math.abs(gy-p.y)<250&&Math.random()<dt*(facil?1.3:1.8))return shoot(p);
     if(!me&&dist(foe,p)<70&&Math.random()<dt*1.6)return pass(p);
     ty=me?gy-fw*170:gy;tx=360+(dist(foe,p)<100?(p.x>foe.x?150:-150):0);
   }else if(o&&o.team===p.team){
@@ -187,7 +189,7 @@ function ai(p,dt,me){
     const first=dist(p,ball)<=dist(mate,ball);
     if(first){tx=ball.x+ball.vx*.2;ty=ball.y+ball.vy*.2}
     else{ty=((p.team?F.t:F.b)+ball.y)/2;tx=(360+ball.x)/2}
-    if(!me&&o&&dist(p,o)<70&&Math.random()<dt*(p.team?(facil?.25:.9):1.4))tackle(p);
+    if(p.team&&o&&dist(p,o)<70&&Math.random()<dt*(facil?.25:.5))tackle(p); // o seu time so da carrinho no comando
   }
   const d=Math.hypot(tx-p.x,ty-p.y);
   if(d>8)move(p,(tx-p.x)/d,(ty-p.y)/d,f,dt);
@@ -208,7 +210,8 @@ function step(dt){
     ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.z+=ball.vz*dt;ball.vz-=420*dt;
     if(ball.z<0){ball.z=0;ball.vz=ball.vz<-60?-ball.vz*.35:0}
     const fr=Math.pow(ball.z>1?.85:.42,dt);ball.vx*=fr;ball.vy*=fr; // areia freia
-    for(const p of P)if(dist(p,ball)<24&&ball.z<34&&p.stun<=0&&p.slide<=0&&!(p===ball.from&&ball.lock>0)){ball.own=p;if(!p.team)sel=p;break}
+    if(Math.hypot(ball.vx,ball.vy)<90)ball.rival=false; // passe do rival so e cortado com carrinho; bola parada e de quem chegar
+    for(const p of P)if(!(ball.rival&&!p.team)&&dist(p,ball)<24&&ball.z<34&&p.stun<=0&&p.slide<=0&&!(p===ball.from&&ball.lock>0)){ball.own=p;if(!p.team)sel=p;break}
   }
   const inGoal=ball.x>GL&&ball.x<GR&&ball.z<55;
   for(const[line,s,team]of[[F.t,-1,0],[F.b,1,1]]){
@@ -377,7 +380,7 @@ function draw(t){
     x.fillStyle='#fff';x.font='bold 30px system-ui';
     const s=Math.ceil(time);
     x.fillText('NÓS '+score[0]+'   '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'   '+score[1]+' ELES',meio-20,53);
-    $('passe').textContent=ball.own&&!ball.own.team?'Passe':'Carrinho';
+    
   }
   if(!P.length){goal(F.b,18);x.restore();x.textAlign='center'}
   if(aviso>0){x.font='bold 30px system-ui';x.lineWidth=6;x.strokeStyle='#0e3a4f';const n='Camisa '+UNI[uni][2].toLowerCase();x.strokeText(n,meio,108);x.fillStyle='#fff';x.fillText(n,meio,108);}
@@ -466,7 +469,7 @@ async function abrirQR(){
     conn=c;
     c.on('open',()=>{$('qrst').textContent='Celular conectado ✔';$('celular').textContent='📱 Celular conectado';setTimeout(()=>{$('qr').hidden=true},900)});
     c.on('data',m=>{
-      if(m.t==='c'||m.t==='p')act(m.t);
+      if(m.t==='c'||m.t==='p'||m.t==='g')act(m.t);
       else if(m.t==='pausa')pausa(state==='play');
       else if(m.t==='go'&&state==='menu'&&pick.length===2){$('qr').hidden=true;$('go').click()}
     });
@@ -482,18 +485,16 @@ if(!CODIGO){
 async function controle(){
   $('wrap').style.display='none';
   const d=document.createElement('div');d.id='ctl';
-  d.innerHTML='<div id="cplacar">NÓS 0 x 0 ELES</div><div id="cst">Conectando…</div><button id="cmov">Ativar movimento</button><button id="cgo" hidden>Começar jogo</button><div class="dois"><button id="cc">Chutar</button><button id="cp">Passe</button></div><label>Força para virar chute<br><input id="cf" type="range" min="14" max="40" value="22"></label><button id="cpausa" style="background:#1d5c7a">⏸ Pausar</button><small>Segure bem o celular e tenha espaço em volta.</small>';
+  d.innerHTML='<div id="cplacar">NÓS 0 x 0 ELES</div><div id="cst">Conectando…</div><button id="cmov">Ativar movimento</button><button id="cgo" hidden>Começar jogo</button><div class="dois"><button id="cc">Chutar</button><button id="cp">Carrinho</button></div><button id="cpausa" style="background:#1d5c7a">⏸ Pausar</button><small>Mexa o celular: chute com a bola, carrinho sem ela. Segure firme e tenha espaço em volta.</small>';
   document.body.append(d);
   let fim=0,ultimo=0;
   const manda=k=>{if(Date.now()-ultimo<600)return;ultimo=Date.now();envia({t:k})};
   $('cc').onclick=()=>manda('c');$('cp').onclick=()=>manda('p');
   $('cpausa').onclick=()=>envia({t:'pausa'});$('cgo').onclick=()=>envia({t:'go'});
-  let pico=0,jan=0;
   function movimento(e){
     const a=e.acceleration,g=e.accelerationIncludingGravity;
     const m=a&&a.x!=null?Math.hypot(a.x,a.y,a.z):g&&g.x!=null?Math.abs(Math.hypot(g.x,g.y,g.z)-9.81):0;
-    if(jan){pico=Math.max(pico,m);return}
-    if(m>9&&Date.now()-ultimo>600){pico=m;jan=setTimeout(()=>{jan=0;manda(pico>=+$('cf').value?'c':'p');navigator.vibrate?.(40)},150)}
+    if(m>11&&Date.now()-ultimo>600){manda('g');navigator.vibrate?.(40)} // gesto: chute com a bola, carrinho sem ela
   }
   $('cmov').onclick=async()=>{
     try{
@@ -515,7 +516,7 @@ async function controle(){
       $('cplacar').textContent='NÓS '+m.a+' x '+m.b+' ELES';
       $('cgo').hidden=m.s!=='menu';$('cpausa').textContent=m.s==='pause'?'▶ Continuar':'⏸ Pausar';
       if(Date.now()<fim)return;
-      $('cst').textContent=m.s==='menu'?'Escolha a dupla no computador':m.s==='pause'?'Jogo pausado':m.bola?'⚽ Bola no pé: chute!':m.perto?'Perto! Dê o carrinho':'Correndo para a bola…';
+      $('cst').textContent=m.s==='menu'?'Escolha a dupla no computador':m.s==='pause'?'Jogo pausado':m.bola?'⚽ Bola no pé: chute!':m.perto?'Perto! Mexa para o carrinho':'Correndo para a bola…';
     });
   });
 }
